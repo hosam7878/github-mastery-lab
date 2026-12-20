@@ -1,1 +1,3 @@
-# github-mastery-labCompleted full 11-module GitHub Hero Lab!
+# github-mastery-lab
+
+Completed full 11-modue GitHub Hero Lab!
