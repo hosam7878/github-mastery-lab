@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>نظام إدارة الصيدلية</title>
+<style>
+:root{--bg:#f3f6f4;--card:#fff;--ink:#17251f;--muted:#5b6b64;--line:#d8e0dc;--brand:#0b6b4f;--brand-ink:#fff;--soft:#e2f0ea;--warn:#8a5300;--warn-bg:#fdf0d8;--bad:#a82424;--bad-bg:#fbe5e3}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Segoe UI",Tahoma,Arial,sans-serif}
+button,input,select{font:inherit;color:inherit}
+.app{display:grid;grid-template-columns:210px 1fr;min-height:100vh}
+.side{background:#123c30;color:#fff;padding:20px 12px}
+.side h1{font-size:20px;margin:0 8px 20px}
+nav{display:flex;flex-direction:column;gap:4px}
+nav button{background:none;border:0;color:#d5e6df;text-align:right;padding:10px 12px;border-radius:8px;cursor:pointer;white-space:nowrap}
+nav button:hover{background:#1c5141}
+nav button[aria-current=page]{background:#fff;color:#123c30;font-weight:600}
+main{padding:24px;min-width:0}
+h2{margin:0;font-size:24px}h3{margin:0 0 12px;font-size:18px}
+.head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:18px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:end}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;margin-bottom:16px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin-bottom:16px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 16px}
+.stat span{color:var(--muted);font-size:14px}.stat b{display:block;font-size:24px;font-variant-numeric:tabular-nums}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start}
+.pos{display:grid;grid-template-columns:1.15fr 1fr;gap:16px;align-items:start}
+.btn{background:var(--card);border:1px solid #b9c6c0;border-radius:8px;padding:8px 14px;cursor:pointer}
+.btn:hover{border-color:var(--brand)}
+.btn.main{background:var(--brand);border-color:var(--brand);color:var(--brand-ink);font-weight:600}
+.btn.bad{color:var(--bad)}.btn.sm{padding:3px 10px;font-size:14px}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+:focus-visible{outline:3px solid #e0a12c;outline-offset:2px}
+label{display:block;font-size:14px;color:var(--muted)}
+input,select{width:100%;padding:8px 10px;border:1px solid #b9c6c0;border-radius:8px;background:#fff;color:var(--ink)}
+input[type=checkbox]{width:auto}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse}
+th,td{text-align:right;padding:9px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
+th{font-size:14px;color:var(--muted);font-weight:600;white-space:nowrap}
+td.n{font-variant-numeric:tabular-nums;white-space:nowrap}
+.tag{display:inline-block;border-radius:6px;padding:1px 8px;font-size:13px;background:var(--soft);color:#0b5540;white-space:nowrap}
+.tag.warn{background:var(--warn-bg);color:var(--warn)}.tag.bad{background:var(--bad-bg);color:var(--bad)}
+.muted{color:var(--muted)}small{color:var(--muted)}
+.pick{display:flex;width:100%;justify-content:space-between;gap:10px;text-align:right;background:none;border:0;border-bottom:1px solid var(--line);padding:10px 6px;cursor:pointer}
+.pick:hover{background:var(--soft)}.pick:disabled{opacity:.5;cursor:not-allowed}
+.total{display:flex;justify-content:space-between;font-size:22px;font-weight:700;margin:12px 0}
+.qty{width:74px}
+dialog{border:0;border-radius:12px;padding:22px;width:min(560px,94vw);color:var(--ink)}
+dialog::backdrop{background:#0c1f18a8}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.full{grid-column:1/-1}
+.err{color:var(--bad);min-height:24px;margin:8px 0 0}
+#toast{position:fixed;bottom:20px;right:50%;transform:translateX(50%);background:#17251f;color:#fff;padding:10px 18px;border-radius:8px;visibility:hidden}
+#toast.on{visibility:visible}
+@media(max-width:860px){.app{grid-template-columns:minmax(0,1fr);grid-template-rows:auto 1fr}.side{padding:12px}.side h1{margin:0 4px 8px}nav{flex-direction:row;overflow-x:auto}.two,.pos{grid-template-columns:minmax(0,1fr)}main{padding:16px}}
+@media print{body{background:#fff}.app,#toast,.noprint{display:none!important}dialog{position:static;width:100%;padding:0}dialog::backdrop{display:none}}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="side"><h1>نظام الصيدلية</h1><nav id="nav" aria-label="القائمة الرئيسية"></nav></aside>
+  <main id="main"></main>
+</div>
+<dialog id="dlg"></dialog>
+<div id="toast" role="status"></div>
+<script>
+"use strict";
+/* ---------- البيانات ---------- */
+const KEY="pharmacy-system-v1";
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const iso=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+const today=()=>iso(new Date());
+const plus=n=>{const d=new Date();d.setDate(d.getDate()+n);return iso(d)};
+const r2=n=>Math.round((Number(n)+Number.EPSILON)*100)/100;
+const money=n=>r2(n).toFixed(2)+" ر.ق";
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+const sum=(a,f)=>a.reduce((t,x)=>t+f(x),0);
+const empty=()=>({meds:[],batches:[],sales:[],losses:[],nextInvoice:1});
+
+function demo(){
+  const d=empty();
+  // بيانات تجريبية فقط: الأسعار والكميات والباركود غير حقيقية
+  [["باراسيتامول 500","Paracetamol","مسكنات","1001",8,5,20,false,[[60,400],[25,45]]],
+   ["إيبوبروفين 400","Ibuprofen","مسكنات","1002",14,9,15,false,[[8,300]]],
+   ["أموكسيسيلين 500","Amoxicillin","مضادات حيوية","1003",28,19,10,true,[[30,220]]],
+   ["لوراتادين 10","Loratadine","حساسية","1004",18,11,10,false,[[22,500]]],
+   ["أوميبرازول 20","Omeprazole","معدة","1005",24,15,10,false,[[6,-5],[18,260]]],
+   ["فيتامين د 1000","Vitamin D3","فيتامينات","1006",35,22,8,false,[[40,600]]]
+  ].forEach(([name,generic,category,barcode,price,cost,min,rx,bs])=>{
+    const id=uid();d.meds.push({id,name,generic,category,barcode,price,min,rx,archived:false});
+    bs.forEach(([qty,days],i)=>d.batches.push({id:uid(),medId:id,no:"B"+barcode+"-"+(i+1),supplier:"مورد تجريبي",qty,cost,exp:plus(days),date:today()}));
+  });
+  return d;
+}
+/* ينظّف أي بيانات محفوظة أو مستوردة قبل استخدامها */
+function clean(x){
+  if(!x||!["meds","batches","sales"].every(k=>Array.isArray(x[k])))throw Error("bad data");
+  const n=v=>{v=Number(v);return Number.isFinite(v)&&v>=0?v:0},s=v=>String(v??"");
+  const ok=v=>v&&typeof v==="object";
+  const d={
+    meds:x.meds.filter(ok).map(m=>({id:s(m.id),name:s(m.name),generic:s(m.generic),category:s(m.category),barcode:s(m.barcode),price:n(m.price),min:n(m.min),rx:!!m.rx,archived:!!m.archived})),
+    batches:x.batches.filter(ok).map(b=>({id:s(b.id),medId:s(b.medId),no:s(b.no),supplier:s(b.supplier),qty:n(b.qty),cost:n(b.cost),exp:s(b.exp),date:s(b.date)})),
+    sales:x.sales.filter(ok).map(v=>({id:s(v.id),no:n(v.no),date:s(v.date),time:s(v.time),customer:s(v.customer),rxNo:s(v.rxNo),pay:s(v.pay),discount:n(v.discount),total:n(v.total),cost:n(v.cost),void:!!v.void,
+      items:(Array.isArray(v.items)?v.items:[]).filter(ok).map(i=>({medId:s(i.medId),name:s(i.name),qty:n(i.qty),price:n(i.price),alloc:(Array.isArray(i.alloc)?i.alloc:[]).filter(ok).map(a=>({batchId:s(a.batchId),qty:n(a.qty),cost:n(a.cost)}))}))})),
+    losses:(Array.isArray(x.losses)?x.losses:[]).filter(ok).map(l=>({date:s(l.date),name:s(l.name),qty:n(l.qty),value:n(l.value)})),
+    nextInvoice:1};
+  d.nextInvoice=Math.max(n(x.nextInvoice),1,...d.sales.map(v=>v.no+1));
+  return d;
+}
+let db,saveOk=true;
+function load(){
+  let raw=null;
+  try{raw=localStorage.getItem(KEY)}catch{saveOk=false}
+  if(raw===null)return demo();
+  try{return clean(JSON.parse(raw))}
+  catch{try{localStorage.setItem(KEY+"-damaged",raw)}catch{}return empty()}
+}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(db));saveOk=true}catch{saveOk=false;toast("تعذّر الحفظ في المتصفح. نزّل نسخة احتياطية الآن.")}}
+
+/* ---------- المخزون ---------- */
+const med=id=>db.meds.find(m=>m.id===id);
+const active=()=>db.meds.filter(m=>!m.archived);
+const expired=b=>b.exp<today();
+const good=id=>db.batches.filter(b=>b.medId===id&&b.qty>0&&!expired(b)).sort((a,b)=>a.exp.localeCompare(b.exp));
+const stock=id=>sum(good(id),b=>b.qty);
+const low=()=>active().filter(m=>stock(m.id)<=m.min);
+const live=()=>db.batches.filter(b=>b.qty>0&&med(b.medId)&&!med(b.medId).archived);
+const expiring=()=>live().filter(b=>b.exp<=plus(90)).sort((a,b)=>a.exp.localeCompare(b.exp));
+const find=q=>{q=q.trim().toLowerCase();return active().filter(m=>!q||[m.name,m.generic,m.category,m.barcode].some(v=>v.toLowerCase().includes(q)))};
+
+/* ---------- الواجهة ---------- */
+const pages={home:"الرئيسية",pos:"نقطة البيع",meds:"الأدوية",stock:"المخزون والمشتريات",sales:"الفواتير",reports:"التقارير",settings:"النسخ الاحتياطي"};
+let page="home",cart=[],q="",from=today().slice(0,8)+"01",to=today();
+let form={discount:"",customer:"",rxNo:"",pay:"نقدًا"};
+let timer;
+function toast(t){const e=$("#toast");e.textContent=t;e.classList.add("on");clearTimeout(timer);timer=setTimeout(()=>e.classList.remove("on"),3500)}
+const table=(h,rows,none)=>rows.length?`<div class="scroll"><table><thead><tr>${h.map(x=>`<th scope="col">${x}</th>`).join("")}</tr></thead><tbody>${rows.join("")}</tbody></table></div>`:`<p class="muted">${none}</p>`;
+const expTag=b=>expired(b)?`<span class="tag bad">منتهي</span>`:b.exp<=plus(90)?`<span class="tag warn">قريب الانتهاء</span>`:`<span class="tag">صالح</span>`;
+const stockTag=m=>{const s=stock(m.id);return s===0?`<span class="tag bad">نفد</span>`:s<=m.min?`<span class="tag warn">منخفض</span>`:`<span class="tag">متوفر</span>`};
+const stat=(l,v)=>`<div class="stat"><span>${l}</span><b>${v}</b></div>`;
+
+const views={
+home(){
+  const s=db.sales.filter(v=>!v.void&&v.date===today());
+  return `<div class="head"><h2>الرئيسية</h2><button class="btn main" data-go="pos">بيع جديد</button></div>
+  <div class="stats">${stat("مبيعات اليوم",money(sum(s,v=>v.total)))}${stat("فواتير اليوم",s.length)}${stat("أدوية تحتاج طلبًا",low().length)}${stat("دفعات منتهية أو قريبة",expiring().length)}</div>
+  <div class="two"><section class="card"><h3>أدوية تحتاج طلبًا</h3>${table(["الدواء","المتوفر","الحد الأدنى",""],low().map(m=>`<tr><td>${esc(m.name)}</td><td class="n">${stock(m.id)}</td><td class="n">${m.min}</td><td><button class="btn sm" data-buy="${esc(m.id)}">إضافة كمية</button></td></tr>`),"كل الأدوية فوق الحد الأدنى.")}</section>
+  <section class="card"><h3>الصلاحية خلال 90 يومًا</h3>${table(["الدواء","الكمية","تاريخ الانتهاء","الحالة"],expiring().map(b=>`<tr><td>${esc(med(b.medId).name)}</td><td class="n">${b.qty}</td><td class="n">${esc(b.exp)}</td><td>${expTag(b)}</td></tr>`),"لا توجد دفعات قريبة الانتهاء.")}</section></div>`},
+pos(){return `<div class="head"><h2>نقطة البيع</h2></div><div class="pos"><section class="card"><label for="q">ابحث بالاسم، أو امسح الباركود ثم Enter</label><input id="q" data-scan value="${esc(q)}" autocomplete="off"><div id="list">${picks()}</div></section><section class="card" id="cart">${cartView()}</section></div>`},
+meds(){return `<div class="head"><h2>الأدوية</h2><button class="btn main" data-med="">إضافة دواء</button></div><section class="card"><label for="q">بحث بالاسم أو التصنيف أو الباركود</label><input id="q" value="${esc(q)}" autocomplete="off"><div id="list">${medRows()}</div></section>`},
+stock(){
+  const rows=live().sort((a,b)=>a.exp.localeCompare(b.exp)).map(b=>`<tr><td>${esc(med(b.medId).name)}</td><td>${esc(b.no)}</td><td>${esc(b.supplier)}</td><td class="n">${b.qty}</td><td class="n">${money(b.cost)}</td><td class="n">${esc(b.exp)}</td><td>${expTag(b)}</td><td><button class="btn sm bad" data-loss="${esc(b.id)}">إتلاف</button></td></tr>`);
+  return `<div class="head"><h2>المخزون والمشتريات</h2><button class="btn main" data-buy="">استلام كمية</button></div><div class="stats">${stat("قيمة المخزون بالتكلفة",money(sum(live(),b=>b.qty*b.cost)))}${stat("عدد الدفعات",live().length)}</div><section class="card">${table(["الدواء","رقم الدفعة","المورد","الكمية","تكلفة الوحدة","الانتهاء","الحالة",""],rows,"لا يوجد مخزون. أضف دواء ثم استلم كمية.")}</section>`},
+sales(){return `<div class="head"><h2>الفواتير</h2></div><section class="card">${table(["رقم","التاريخ","العميل","الدفع","الإجمالي","الحالة",""],[...db.sales].reverse().map(v=>`<tr><td class="n">${v.no}</td><td class="n">${esc(v.date)} ${esc(v.time)}</td><td>${esc(v.customer||"عميل نقدي")}</td><td>${esc(v.pay)}</td><td class="n">${money(v.total)}</td><td>${v.void?'<span class="tag bad">ملغاة</span>':'<span class="tag">مكتملة</span>'}</td><td><button class="btn sm" data-inv="${esc(v.id)}">عرض</button></td></tr>`),"لا توجد فواتير بعد. ابدأ من نقطة البيع.")}</section>`},
+reports(){
+  const s=inRange(),rev=sum(s,v=>v.total),cost=sum(s,v=>v.cost),loss=sum(db.losses.filter(l=>l.date>=from&&l.date<=to),l=>l.value),top={};
+  s.forEach(v=>v.items.forEach(i=>{const t=top[i.medId]??={name:i.name,qty:0,total:0};t.qty+=i.qty;t.total+=i.qty*i.price}));
+  return `<div class="head"><h2>التقارير</h2><button class="btn" data-act="csv">تنزيل المبيعات CSV</button></div><section class="card row"><div><label for="from">من</label><input type="date" id="from" value="${from}"></div><div><label for="to">إلى</label><input type="date" id="to" value="${to}"></div></section>
+  <div class="stats">${stat("المبيعات",money(rev))}${stat("تكلفة المباع",money(cost))}${stat("خسائر الإتلاف",money(loss))}${stat("الربح بعد الإتلاف",money(rev-cost-loss))}</div>
+  <section class="card"><h3>الأكثر مبيعًا</h3>${table(["الدواء","الكمية","القيمة قبل الخصم"],Object.values(top).sort((a,b)=>b.qty-a.qty).slice(0,10).map(t=>`<tr><td>${esc(t.name)}</td><td class="n">${t.qty}</td><td class="n">${money(t.total)}</td></tr>`),"لا توجد مبيعات في هذه الفترة.")}</section>`},
+settings(){return `<div class="head"><h2>النسخ الاحتياطي</h2></div><section class="card"><h3>احفظ بياناتك</h3><p>البيانات محفوظة في هذا المتصفح على هذا الجهاز فقط. مسح بيانات المتصفح يحذفها، لذلك نزّل نسخة احتياطية بانتظام.</p><div class="row"><button class="btn main" data-act="backup">تنزيل نسخة احتياطية</button><button class="btn" data-act="restore">استعادة نسخة</button><input type="file" id="file" accept=".json,application/json" hidden></div></section><section class="card"><h3>البدء من جديد</h3><p>يحذف كل الأدوية والمخزون والفواتير من هذا المتصفح.</p><div class="row"><button class="btn bad" data-act="wipe">حذف كل البيانات</button><button class="btn" data-act="demo">تحميل البيانات التجريبية</button></div></section>`}
+};
+const inRange=()=>db.sales.filter(v=>!v.void&&v.date>=from&&v.date<=to);
+const picks=()=>find(q).map(m=>{const s=stock(m.id);return `<button class="pick" data-add="${esc(m.id)}" ${s?"":"disabled"}><span>${esc(m.name)} ${m.rx?'<span class="tag warn">وصفة</span>':""}<br><small>${esc(m.generic)} · المتوفر ${s}</small></span><b>${money(m.price)}</b></button>`}).join("")||'<p class="muted">لا توجد نتائج.</p>';
+const medRows=()=>table(["الدواء","التصنيف","الباركود","السعر","المتوفر","الحالة",""],find(q).map(m=>`<tr><td>${esc(m.name)} ${m.rx?'<span class="tag warn">وصفة</span>':""}<br><small>${esc(m.generic)}</small></td><td>${esc(m.category)}</td><td class="n">${esc(m.barcode)}</td><td class="n">${money(m.price)}</td><td class="n">${stock(m.id)}</td><td>${stockTag(m)}</td><td><button class="btn sm" data-med="${esc(m.id)}">تعديل</button> <button class="btn sm bad" data-del="${esc(m.id)}">حذف</button></td></tr>`),"لا توجد أدوية مطابقة.");
+const subtotal=()=>r2(sum(cart,c=>c.qty*(med(c.id)?.price||0)));
+const disc=()=>Math.min(Math.max(r2(form.discount||0)||0,0),subtotal());
+function cartView(){
+  const rx=cart.some(c=>med(c.id)?.rx);
+  return `<h3>الفاتورة الحالية</h3>${table(["الدواء","الكمية","القيمة",""],cart.map(c=>{const m=med(c.id);return `<tr><td>${esc(m.name)}</td><td><input class="qty" type="number" min="1" max="${stock(m.id)}" value="${c.qty}" data-qty="${esc(m.id)}" aria-label="كمية ${esc(m.name)}"></td><td class="n">${money(c.qty*m.price)}</td><td><button class="btn sm bad" data-rm="${esc(m.id)}" aria-label="إزالة ${esc(m.name)}">×</button></td></tr>`}),"اختر دواء من القائمة لإضافته.")}
+  ${cart.length?`<div class="grid" style="margin-top:12px"><div><label for="customer">العميل (اختياري)</label><input id="customer" data-f="customer" value="${esc(form.customer)}"></div><div><label for="pay">طريقة الدفع</label><select id="pay" data-f="pay">${["نقدًا","بطاقة"].map(p=>`<option ${form.pay===p?"selected":""}>${p}</option>`).join("")}</select></div><div><label for="discount">الخصم (ر.ق)</label><input id="discount" type="number" min="0" step="0.01" data-f="discount" value="${esc(form.discount)}"></div>${rx?`<div><label for="rxNo">رقم الوصفة (مطلوب)</label><input id="rxNo" data-f="rxNo" value="${esc(form.rxNo)}"></div>`:""}</div>
+  <div class="total"><span>الإجمالي</span><span id="tot">${money(subtotal()-disc())}</span></div><p class="err" id="perr" role="alert"></p><button class="btn main" data-act="pay" style="width:100%">إتمام البيع</button>`:""}`;
+}
+function render(){
+  $("#nav").innerHTML=Object.entries(pages).map(([k,v])=>`<button data-go="${k}" ${k===page?'aria-current="page"':""}>${v}</button>`).join("");
+  $("#main").innerHTML=(saveOk?"":'<p class="tag bad">المتصفح لا يسمح بالحفظ. ستضيع البيانات عند إغلاق الصفحة.</p>')+views[page]();
+}
+function go(p){page=p;q="";render();if(p==="pos")$("#q").focus()}
+function refreshCart(){$("#cart").innerHTML=cartView()}
+function add(id){
+  const s=stock(id),c=cart.find(x=>x.id===id);
+  if((c?.qty||0)>=s)return toast("لا توجد كمية صالحة إضافية من هذا الدواء.");
+  c?c.qty++:cart.push({id,qty:1});refreshCart();
+}
+function pay(){
+  const err=t=>{$("#perr").textContent=t};
+  for(const c of cart)if(!Number.isInteger(c.qty)||c.qty<1||c.qty>stock(c.id))return err(`راجع كمية ${med(c.id).name}. المتوفر ${stock(c.id)}.`);
+  if(cart.some(c=>med(c.id).rx)&&!form.rxNo.trim())return err("أدخل رقم الوصفة، لأن الفاتورة فيها دواء يحتاج وصفة.");
+  const total=r2(subtotal()-disc()),discount=disc();
+  /* يُصرف من الدفعة الأقرب انتهاءً أولًا */
+  const items=cart.map(c=>{const m=med(c.id);let left=c.qty;const alloc=[];for(const b of good(c.id)){if(!left)break;const t=Math.min(left,b.qty);b.qty-=t;left-=t;alloc.push({batchId:b.id,qty:t,cost:b.cost})}return{medId:m.id,name:m.name,qty:c.qty,price:m.price,alloc}});
+  const d=new Date(),sale={id:uid(),no:db.nextInvoice++,date:today(),time:String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0"),customer:form.customer.trim(),rxNo:form.rxNo.trim(),pay:form.pay,discount,total,cost:r2(sum(items,i=>sum(i.alloc,a=>a.qty*a.cost))),void:false,items};
+  db.sales.push(sale);cart=[];form={discount:"",customer:"",rxNo:"",pay:"نقدًا"};q="";save();render();invoice(sale.id);
+}
+/* ---------- النوافذ ---------- */
+const open=h=>{$("#dlg").innerHTML=h;if(!$("#dlg").open)$("#dlg").showModal()};
+const close=()=>$("#dlg").close();
+const field=(l,n,v="",a="",full="")=>`<div class="${full}"><label for="f-${n}">${l}</label><input id="f-${n}" name="${n}" value="${esc(v)}" ${a}></div>`;
+const formEnd=`<p class="err" role="alert"></p><div class="row"><button class="btn main">حفظ</button><button type="button" class="btn" data-act="close">إلغاء</button></div>`;
+function medForm(id){const m=med(id)||{};open(`<form data-form="med" data-id="${esc(id)}"><h3>${id?"تعديل دواء":"إضافة دواء"}</h3><div class="grid">${field("اسم الدواء","name",m.name,"required","full")}${field("الاسم العلمي","generic",m.generic)}${field("التصنيف","category",m.category)}${field("الباركود","barcode",m.barcode)}${field("سعر البيع","price",m.price,'type="number" min="0.01" step="0.01" required')}${field("حد التنبيه للمخزون","min",m.min??10,'type="number" min="0" step="1" required')}<div><label for="f-rx">يحتاج وصفة؟</label><input type="checkbox" id="f-rx" name="rx" ${m.rx?"checked":""}></div></div>${formEnd}</form>`)}
+function buyForm(id){if(!active().length){toast("أضف دواء أولًا.");return go("meds")}open(`<form data-form="buy"><h3>استلام كمية جديدة</h3><div class="grid"><div class="full"><label for="f-medId">الدواء</label><select id="f-medId" name="medId">${active().map(m=>`<option value="${esc(m.id)}" ${m.id===id?"selected":""}>${esc(m.name)}</option>`).join("")}</select></div>${field("الكمية","qty","",'type="number" min="1" step="1" required')}${field("تكلفة الوحدة","cost","",'type="number" min="0" step="0.01" required')}${field("تاريخ الانتهاء","exp","",`type="date" min="${today()}" required`)}${field("رقم الدفعة","no","","required")}${field("المورد","supplier","","","full")}</div>${formEnd}</form>`)}
+function ask(title,text,label,fn){open(`<h3>${esc(title)}</h3><p>${esc(text)}</p><div class="row"><button class="btn bad" id="yes">${esc(label)}</button><button class="btn" data-act="close">إلغاء</button></div>`);$("#yes").onclick=()=>{close();fn()}}
+function invoice(id){const v=db.sales.find(x=>x.id===id);if(!v)return;open(`<h3>فاتورة رقم ${v.no} ${v.void?'<span class="tag bad">ملغاة</span>':""}</h3><p>${esc(v.date)} ${esc(v.time)} · ${esc(v.customer||"عميل نقدي")} · ${esc(v.pay)}${v.rxNo?" · وصفة "+esc(v.rxNo):""}</p>${table(["الدواء","الكمية","السعر","القيمة"],v.items.map(i=>`<tr><td>${esc(i.name)}</td><td class="n">${i.qty}</td><td class="n">${money(i.price)}</td><td class="n">${money(i.qty*i.price)}</td></tr>`),"")}${v.discount?`<p>الخصم: ${money(v.discount)}</p>`:""}<div class="total"><span>الإجمالي</span><span>${money(v.total)}</span></div><div class="row noprint"><button class="btn main" data-act="print">طباعة</button>${v.void?"":`<button class="btn bad" data-void="${esc(v.id)}">إلغاء الفاتورة</button>`}<button class="btn" data-act="close">إغلاق</button></div>`)}
+function download(name,text,type){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
+
+const acts={
+  close,pay,print:()=>window.print(),
+  backup(){download("pharmacy-backup-"+today()+".json",JSON.stringify(db,null,2),"application/json")},
+  restore(){$("#file").click()},
+  wipe(){ask("حذف كل البيانات؟","لا يمكن التراجع إلا إذا كانت لديك نسخة احتياطية.","حذف الكل",()=>{db=empty();cart=[];save();render()})},
+  demo(){ask("تحميل البيانات التجريبية؟","ستُستبدل كل البيانات الحالية ببيانات تجريبية.","استبدال",()=>{db=demo();cart=[];save();render()})},
+  csv(){const c=v=>{v=String(v);if(/^[=+\-@\t\r]/.test(v))v="'"+v;return '"'+v.replace(/"/g,'""')+'"'};download("sales-"+from+"-"+to+".csv","\ufeff"+[["رقم الفاتورة","التاريخ","العميل","الدفع","الخصم","الإجمالي","التكلفة"],...inRange().map(v=>[v.no,v.date,v.customer,v.pay,v.discount,v.total,v.cost])].map(r=>r.map(c).join(",")).join("\r\n"),"text/csv;charset=utf-8")}
+};
+document.addEventListener("click",e=>{
+  const b=e.target.closest("button");if(!b)return;const d=b.dataset;
+  if(d.go)go(d.go);else if(d.act)acts[d.act]();else if(d.add)add(d.add);
+  else if(d.rm){cart=cart.filter(c=>c.id!==d.rm);refreshCart()}
+  else if("med" in d)medForm(d.med);else if("buy" in d)buyForm(d.buy);else if(d.inv)invoice(d.inv);
+  else if(d.del){const m=med(d.del);ask("حذف "+m.name+"؟","سيختفي الدواء ومخزونه من القوائم، وتبقى فواتيره القديمة.","حذف",()=>{m.archived=true;cart=cart.filter(c=>c.id!==m.id);save();render()})}
+  else if(d.loss){const x=db.batches.find(v=>v.id===d.loss);ask("إتلاف الدفعة "+x.no+"؟",`ستُحذف ${x.qty} وحدة من المخزون وتُسجّل كخسارة.`,"إتلاف",()=>{db.losses.push({date:today(),name:med(x.medId).name,qty:x.qty,value:r2(x.qty*x.cost)});x.qty=0;save();render()})}
+  else if(d.void){const v=db.sales.find(x=>x.id===d.void);ask("إلغاء الفاتورة "+v.no+"؟","ستعود الكميات إلى المخزون وتخرج الفاتورة من التقارير.","إلغاء الفاتورة",()=>{v.void=true;v.items.forEach(i=>i.alloc.forEach(a=>{const x=db.batches.find(y=>y.id===a.batchId);if(x)x.qty+=a.qty}));save();render()})}
+});
+document.addEventListener("input",e=>{
+  const t=e.target;
+  if(t.id==="q"){q=t.value;$("#list").innerHTML=page==="pos"?picks():medRows()}
+  else if(t.dataset.f){form[t.dataset.f]=t.value;if(t.dataset.f==="discount")$("#tot").textContent=money(subtotal()-disc())}
+});
+document.addEventListener("change",e=>{
+  const t=e.target;
+  if(t.dataset.qty){const c=cart.find(x=>x.id===t.dataset.qty),s=stock(c.id),v=Math.floor(Number(t.value))||1;c.qty=Math.max(1,Math.min(v,s));if(v>s)toast("المتوفر "+s+" فقط.");refreshCart()}
+  else if((t.id==="from"||t.id==="to")&&t.value){t.id==="from"?from=t.value:to=t.value;render()}
+  else if(t.id==="file"&&t.files[0]){t.files[0].text().then(x=>{const n=clean(JSON.parse(x));ask("استعادة النسخة؟",`فيها ${n.meds.length} دواء و${n.sales.length} فاتورة، وستحل محل البيانات الحالية.`,"استعادة",()=>{db=n;cart=[];save();render();toast("تمت الاستعادة.")})}).catch(()=>toast("هذا الملف ليس نسخة احتياطية صالحة."));t.value=""}
+});
+document.addEventListener("keydown",e=>{
+  if(e.key==="Enter"&&e.target.dataset?.scan!==undefined){const x=q.trim(),m=active().find(v=>v.barcode&&v.barcode===x)||(find(q).length===1?find(q)[0]:null);if(!x||!m)return;if(!stock(m.id))return toast("لا توجد كمية صالحة من هذا الدواء.");add(m.id);q="";e.target.value="";$("#list").innerHTML=picks()}
+});
+document.addEventListener("submit",e=>{
+  e.preventDefault();const f=e.target,v=Object.fromEntries(new FormData(f)),err=t=>{f.querySelector(".err").textContent=t};
+  for(const k in v)v[k]=v[k].trim();
+  if(f.dataset.form==="med"){
+    const id=f.dataset.id;if(!v.name)return err("اكتب اسم الدواء.");
+    if(v.barcode&&active().some(m=>m.barcode===v.barcode&&m.id!==id))return err("هذا الباركود مستخدم لدواء آخر.");
+    const n={name:v.name,generic:v.generic,category:v.category,barcode:v.barcode,price:r2(v.price),min:Number(v.min),rx:!!v.rx};
+    id?Object.assign(med(id),n):db.meds.push({id:uid(),archived:false,...n});
+  }else{
+    if(!v.no)return err("اكتب رقم الدفعة.");
+    db.batches.push({id:uid(),medId:v.medId,no:v.no,supplier:v.supplier,qty:Number(v.qty),cost:r2(v.cost),exp:v.exp,date:today()});
+  }
+  save();close();render();toast("تم الحفظ.");
+});
+/* يبقي النوافذ المفتوحة في المتصفح نفسه متطابقة */
+window.addEventListener("storage",e=>{if(e.key===KEY&&e.newValue){try{db=clean(JSON.parse(e.newValue));cart=cart.filter(c=>med(c.id)&&!med(c.id).archived);render()}catch{}}});
+db=load();save();render();
+</script>
+</body>
+</html>
